@@ -1,0 +1,738 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>INSEIN — Seguridad Eléctrica</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&family=Rajdhani:wght@300;400;500;600;700&display=swap');
+
+*, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+
+:root {
+  --green:  #78be44;
+  --gray:   #6b7c82;
+  --green2: #5a9130;
+  --bg:     #070c07;
+  --glass:  rgba(120,190,68,.05);
+  --border: rgba(120,190,68,.2);
+  --text:   #e4f0d8;
+  --dim:    rgba(228,240,216,.5);
+}
+
+html, body {
+  width:100%; height:100%;
+  overflow:hidden;
+  background:var(--bg);
+  color:var(--text);
+  font-family:'Rajdhani',sans-serif;
+  cursor:none;
+}
+
+/* ── CANVAS ── */
+#canvas { position:fixed; inset:0; z-index:0; }
+
+/* ── CUSTOM CURSOR ── */
+#cursor {
+  position:fixed; width:18px; height:18px;
+  border:2px solid var(--green); border-radius:50%;
+  pointer-events:none; z-index:9999;
+  transform:translate(-50%,-50%);
+  box-shadow:0 0 10px var(--green),0 0 24px rgba(120,190,68,.3);
+  transition:width .15s,height .15s,border-color .15s;
+}
+#cursor.active { width:34px; height:34px; border-color:var(--gray); box-shadow:0 0 14px var(--gray); }
+
+/* ── SCANLINES ── */
+#scanlines {
+  position:fixed; inset:0; z-index:5; pointer-events:none;
+  background:repeating-linear-gradient(0deg,transparent,transparent 3px,rgba(0,0,0,.055) 3px,rgba(0,0,0,.055) 6px);
+}
+
+/* ── CORNER BRACKETS ── */
+.corner { position:fixed; width:48px; height:48px; pointer-events:none; z-index:15; }
+.corner.tl { top:20px;left:20px;   border-top:1.5px solid var(--green);border-left:1.5px solid var(--green);  opacity:.4; }
+.corner.tr { top:20px;right:20px;  border-top:1.5px solid var(--green);border-right:1.5px solid var(--green); opacity:.4; }
+.corner.bl { bottom:20px;left:20px;  border-bottom:1.5px solid var(--green);border-left:1.5px solid var(--green);  opacity:.4; }
+.corner.br { bottom:20px;right:20px; border-bottom:1.5px solid var(--green);border-right:1.5px solid var(--green); opacity:.4; }
+
+/* ══════════════════════════════════════
+   HERO SCREEN
+══════════════════════════════════════ */
+#hero-screen {
+  position:fixed; inset:0; z-index:20;
+  display:flex; flex-direction:column;
+  align-items:center; justify-content:center;
+  gap:2.2rem;
+  transition:opacity .55s ease, transform .55s ease;
+}
+#hero-screen.out { opacity:0; transform:scale(1.1); pointer-events:none; }
+
+/* LOGO FLOAT */
+#logo-wrap {
+  display:flex; align-items:center; justify-content:center;
+  animation:logo-bob 3.6s ease-in-out infinite alternate;
+  filter:drop-shadow(0 0 30px rgba(120,190,68,.3)) drop-shadow(0 0 70px rgba(120,190,68,.12));
+}
+@keyframes logo-bob {
+  from { transform:translateY(-16px); }
+  to   { transform:translateY(16px); }
+}
+#logo-wrap img { width:clamp(200px,22vw,300px); height:auto; }
+/* SVG placeholder sizing */
+#logo-wrap svg { width:clamp(200px,22vw,300px); height:auto; }
+
+/* TAGLINE */
+#tagline {
+  font-family:'Rajdhani',sans-serif;
+  font-size:clamp(1.05rem,2vw,1.5rem);
+  font-weight:500; letter-spacing:.1em;
+  color:var(--dim); text-align:center; line-height:1.7;
+  animation:slide-up .9s .3s both;
+}
+#tagline .hi {
+  color:var(--green); font-weight:700;
+  text-shadow:0 0 16px rgba(120,190,68,.65);
+  position:relative;
+}
+#tagline .hi::after {
+  content:attr(data-l);
+  position:absolute; left:0; top:0;
+  color:var(--green); filter:blur(10px); opacity:.5;
+  pointer-events:none;
+}
+
+/* GHOST BUTTON */
+#learn-btn {
+  position:absolute; bottom:5vh;
+  background:rgba(120,190,68,.04);
+  border:1px solid rgba(120,190,68,.15);
+  color:rgba(120,190,68,.4);
+  font-family:'Orbitron',monospace;
+  font-size:.62rem; letter-spacing:.28em; text-transform:uppercase;
+  padding:.75rem 2.2rem; border-radius:40px;
+  cursor:none; backdrop-filter:blur(6px);
+  transition:all .45s ease;
+  animation:slide-up 1.2s .7s both;
+}
+#learn-btn:hover {
+  background:rgba(120,190,68,.12);
+  border-color:rgba(120,190,68,.45);
+  color:var(--green);
+  box-shadow:0 0 24px rgba(120,190,68,.18);
+}
+
+/* ══════════════════════════════════════
+   LEARN SCREEN
+══════════════════════════════════════ */
+#learn-screen {
+  position:fixed; inset:0; z-index:20;
+  display:none; opacity:0;
+  transition:opacity .5s ease;
+}
+#learn-screen.visible { opacity:1; }
+
+#back-btn {
+  position:absolute; top:22px; left:26px; z-index:30;
+  background:rgba(107,124,130,.08);
+  border:1px solid rgba(107,124,130,.28);
+  color:var(--gray); font-family:'Orbitron',monospace;
+  font-size:.58rem; letter-spacing:.2em; text-transform:uppercase;
+  padding:.5rem 1.1rem; border-radius:4px; cursor:none;
+  transition:all .3s;
+}
+#back-btn:hover { background:rgba(107,124,130,.18); color:var(--text); border-color:var(--gray); }
+
+#learn-label {
+  position:absolute; top:28px; left:50%; transform:translateX(-50%);
+  font-family:'Share Tech Mono',monospace;
+  font-size:.68rem; letter-spacing:.35em; color:rgba(120,190,68,.35);
+  text-transform:uppercase; white-space:nowrap; pointer-events:none;
+}
+
+#cards-container { position:absolute; inset:0; overflow:hidden; }
+
+/* ── TOPIC CARDS ── */
+.topic-card {
+  position:absolute;
+  width:196px;
+  background:rgba(7,12,7,.8);
+  border:1px solid rgba(120,190,68,.22);
+  border-radius:10px;
+  padding:.9rem 1.05rem;
+  cursor:none; user-select:none;
+  backdrop-filter:blur(10px);
+  transition:border-color .3s, box-shadow .3s, background .3s, opacity .4s, transform .4s;
+  will-change:left,top;
+}
+.topic-card:hover {
+  border-color:var(--green);
+  background:rgba(120,190,68,.07);
+  box-shadow:0 0 28px rgba(120,190,68,.22), 0 8px 40px rgba(0,0,0,.5);
+}
+.tc-icon  { font-size:1.2rem; margin-bottom:.3rem; line-height:1; }
+.tc-title {
+  font-family:'Orbitron',monospace;
+  font-size:.6rem; font-weight:700;
+  letter-spacing:.1em; text-transform:uppercase;
+  color:var(--green); margin-bottom:.25rem;
+}
+.tc-sub { font-size:.78rem; font-weight:300; color:var(--dim); line-height:1.4; }
+
+/* ══════════════════════════════════════
+   MODAL
+══════════════════════════════════════ */
+#modal-overlay {
+  position:fixed; inset:0; z-index:100;
+  background:rgba(0,0,0,.72); backdrop-filter:blur(10px);
+  display:none; align-items:center; justify-content:center; padding:2rem;
+}
+#modal-overlay.open { display:flex; }
+
+#modal-box {
+  background:#0c160c;
+  border:1px solid var(--green);
+  border-radius:14px;
+  padding:2.4rem 2.6rem;
+  max-width:520px; width:100%;
+  box-shadow:0 0 60px rgba(120,190,68,.18), 0 24px 80px rgba(0,0,0,.7);
+  animation:modal-in .32s cubic-bezier(.16,1,.3,1) both;
+}
+@keyframes modal-in {
+  from { opacity:0; transform:scale(.88) translateY(24px); }
+  to   { opacity:1; transform:scale(1) translateY(0); }
+}
+.m-icon  { font-size:2.4rem; margin-bottom:.9rem; display:block; }
+.m-title {
+  font-family:'Orbitron',monospace;
+  font-size:1.05rem; font-weight:700;
+  letter-spacing:.1em; text-transform:uppercase;
+  color:var(--green); margin-bottom:1rem;
+}
+.m-divider {
+  height:1px; width:100%; margin-bottom:1.1rem;
+  background:linear-gradient(90deg,transparent,var(--green),rgba(107,124,130,.4),transparent);
+}
+.m-body  { font-size:.98rem; line-height:1.75; color:var(--text); margin-bottom:1.1rem; }
+.m-tip {
+  padding:.75rem 1rem;
+  background:rgba(120,190,68,.06);
+  border-left:3px solid var(--green);
+  border-radius:0 6px 6px 0;
+  font-size:.84rem; color:var(--dim); line-height:1.55;
+}
+.m-tip strong { color:var(--green); }
+#modal-close {
+  display:block; margin-top:1.5rem; margin-left:auto;
+  background:transparent;
+  border:1px solid rgba(120,190,68,.3); border-radius:4px;
+  color:var(--green); font-family:'Orbitron',monospace;
+  font-size:.58rem; letter-spacing:.22em; text-transform:uppercase;
+  padding:.58rem 1.4rem; cursor:none; transition:all .3s;
+}
+#modal-close:hover { background:rgba(120,190,68,.1); border-color:var(--green); }
+
+/* UTILS */
+@keyframes slide-up {
+  from { opacity:0; transform:translateY(16px); }
+  to   { opacity:1; transform:translateY(0); }
+}
+</style>
+</head>
+<body>
+
+<canvas id="canvas"></canvas>
+<div id="scanlines"></div>
+<div id="cursor"></div>
+<div class="corner tl"></div><div class="corner tr"></div>
+<div class="corner bl"></div><div class="corner br"></div>
+
+<!-- ══ HERO ══ -->
+<div id="hero-screen">
+
+  <div id="logo-wrap">
+    <!--
+      ════════════════════════════════════════════
+      REEMPLAZA ESTE BLOQUE con tu logo real:
+        <img src="logo_insein.png" alt="INSEIN">
+      ════════════════════════════════════════════
+    -->
+    <svg viewBox="0 0 280 220" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <!-- Outer rings -->
+      <circle cx="140" cy="100" r="90" stroke="#6b7c82" stroke-width=".8" opacity=".25"/>
+      <circle cx="140" cy="100" r="82" stroke="#78be44" stroke-width="1.2" opacity=".18"/>
+      <!-- Hex frame -->
+      <path d="M140 22 L206 60 L206 136 L140 174 L74 136 L74 60 Z"
+            fill="rgba(120,190,68,.04)" stroke="#78be44" stroke-width="1.8" stroke-linejoin="round"/>
+      <!-- Inner accent -->
+      <path d="M140 36 L196 68 L196 132 L140 164 L84 132 L84 68 Z"
+            fill="none" stroke="#6b7c82" stroke-width=".6" stroke-linejoin="round" opacity=".35"/>
+      <!-- S in Orbitron — matches the INSEIN logotype -->
+      <text x="140" y="148" text-anchor="middle"
+        font-family="Orbitron,monospace" font-weight="900" font-size="108"
+        fill="#78be44" opacity=".95">S</text>
+      <!-- INSEIN text -->
+      <text x="140" y="200" text-anchor="middle"
+        font-family="Orbitron,monospace" font-weight="900" font-size="24"
+        fill="#78be44" letter-spacing="7">INSEIN</text>
+    </svg>
+  </div>
+
+  <p id="tagline">
+    <span class="hi" data-l="IN">IN</span>geniería en <span class="hi" data-l="S">S</span>eguridad <span class="hi" data-l="E">E</span>léctrica<br>
+    y protección contra <span class="hi" data-l="IN">IN</span>cendios
+  </p>
+
+  <button id="learn-btn">✦ &nbsp;Aprende con nosotros&nbsp; ✦</button>
+
+</div>
+
+<!-- ══ LEARN ══ -->
+<div id="learn-screen">
+  <button id="back-btn">← Volver</button>
+  <div id="learn-label">// Toca un tema para aprender //</div>
+  <div id="cards-container"></div>
+</div>
+
+<!-- ══ MODAL ══ -->
+<div id="modal-overlay">
+  <div id="modal-box">
+    <span class="m-icon" id="m-icon"></span>
+    <div class="m-title" id="m-title"></div>
+    <div class="m-divider"></div>
+    <div class="m-body"  id="m-body"></div>
+    <div class="m-tip"   id="m-tip"></div>
+    <button id="modal-close">Cerrar ✕</button>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════
+//  INSEIN — Interactive Fair Display  |  Seguridad Eléctrica
+// ═══════════════════════════════════════════════════════════════
+
+// ─── TOPIC DATA ──────────────────────────────────────────────
+const TOPICS = [
+  {
+    icon:'⚡', title:'Riesgo Eléctrico', short:'Clasificación de peligros eléctricos',
+    body:'Los riesgos eléctricos se clasifican en choque eléctrico, quemaduras por arco eléctrico, incendio y explosión. La corriente es peligrosa a partir de 10 mA y potencialmente letal sobre 100 mA. Los factores determinantes son el voltaje, la resistencia corporal, la duración del contacto y la trayectoria por el cuerpo.',
+    tip:'<strong>Dato clave:</strong> El 80% de los accidentes eléctricos son evitables con procedimientos correctos y EPP adecuado.'
+  },
+  {
+    icon:'🧤', title:'EPP Dieléctrico', short:'Equipos de protección personal eléctricos',
+    body:'El EPP eléctrico incluye guantes dieléctricos certificados (Clase 00: 500V; Clase 0: 1000V; Clase 1: 7500V; Clase 2: 17000V), cascos Clase E resistentes a 20,000V, calzado dieléctrico, pantallas faciales y ropa resistente al arco eléctrico (AR) según ASTM F1506.',
+    tip:'<strong>Mantenimiento:</strong> Los guantes dieléctricos deben inspeccionarse visualmente antes de cada uso y probarse eléctricamente cada 6 meses.'
+  },
+  {
+    icon:'🔒', title:'LOTO', short:'Bloqueo y Etiquetado (Lockout/Tagout)',
+    body:'El procedimiento LOTO garantiza cero energía peligrosa durante mantenimiento. Pasos: identificar todas las fuentes de energía, notificar al equipo, aislar las fuentes, colocar el candado personal, liberar la energía residual (descarga de capacitores, resortes, gravedad) y verificar ausencia de tensión antes de iniciar el trabajo.',
+    tip:'<strong>Regla de oro:</strong> Cada trabajador coloca su propio candado. Solo quien lo colocó puede retirarlo.'
+  },
+  {
+    icon:'💥', title:'Arco Eléctrico', short:'Peligros del flash de arco',
+    body:'El arco eléctrico puede alcanzar 35,000°F (19,400°C), más que la superficie del sol. Genera ondas de presión, fragmentos proyectados a alta velocidad, gas ionizado y radiación UV intensa. La NFPA 70E establece límites de aproximación y categorías de PPE según la incidencia de energía de arco medida en cal/cm².',
+    tip:'<strong>NFPA 70E:</strong> A partir de 1.2 cal/cm² se requiere EPP resistente al arco. 8 cal/cm² puede causar quemaduras de 2° grado en piel sin protección.'
+  },
+  {
+    icon:'🌍', title:'Puesta a Tierra', short:'Sistemas de tierra eléctrica',
+    body:'La puesta a tierra protege personas y equipos derivando corrientes de falla al suelo. Comprende la tierra de servicio (neutro del sistema), tierra de protección (equipotencialización de masas metálicas) y tierra de rayos (pararrayos/DPS). La resistencia máxima para instalaciones industriales en Bolivia es de 5 Ω.',
+    tip:'<strong>Verificación:</strong> La resistencia de tierra debe medirse anualmente con telurómetro para garantizar su efectividad continuada.'
+  },
+  {
+    icon:'⚠️', title:'Alta Tensión', short:'Trabajos en sistemas > 1,000V AC',
+    body:'Los trabajos en sistemas de más de 1,000V AC requieren personal certificado, cumplimiento de distancias de seguridad (límite de aproximación restringido), herramientas dieléctricas certificadas y equipo de rescate disponible. Se aplica siempre la regla de los cinco pasos: identificar, aislar, bloquear, comprobar y señalizar.',
+    tip:'<strong>Distancia mínima a 13.8 kV:</strong> 0.86 m (límite de aproximación restringido, NFPA 70E Tabla 130.4).'
+  },
+  {
+    icon:'🔥', title:'Incendios Clase C', short:'Incendios de origen eléctrico',
+    body:'Los incendios eléctricos (Clase C) requieren extintores de CO₂ o polvo químico seco ABC. Nunca use agua sobre equipos energizados. La prevención incluye: dimensionado correcto de conductores, protecciones termomagnéticas coordinadas, interruptores diferenciales (RCCB) y mantenimiento preventivo de instalaciones.',
+    tip:'<strong>Estadística:</strong> El 23% de los incendios industriales tienen origen eléctrico; el sobrecalentamiento de conductores es la principal causa.'
+  },
+  {
+    icon:'🩺', title:'Primeros Auxilios', short:'Respuesta ante accidentes eléctricos',
+    body:'Ante un accidente eléctrico: 1) No tocar a la víctima sin cortar la corriente. 2) Desconectar la fuente o alejar al accidentado con material no conductor. 3) Llamar a emergencias. 4) Evaluar consciencia y respiración. 5) Iniciar RCP si es necesario. El paro cardíaco requiere desfibrilación temprana.',
+    tip:'<strong>Tiempo crítico:</strong> Las probabilidades de supervivencia disminuyen 10% por cada minuto sin RCP o desfibrilación.'
+  },
+  {
+    icon:'📋', title:'Normativa Boliviana', short:'Marco legal en seguridad eléctrica',
+    body:'Bolivia regula la seguridad eléctrica mediante: DS 29116 (Reglamento de Higiene, Seguridad Ocupacional y Bienestar), NB 777 (instalaciones eléctricas), NB/IEC 60364 (baja tensión) y el Reglamento de Seguridad Minera. La NFPA 70E se adopta como referencia técnica internacional.',
+    tip:'<strong>INSEIN:</strong> Brinda asesoría en cumplimiento normativo y auditorías de seguridad eléctrica para minería e industria.'
+  },
+  {
+    icon:'🔣', title:'Señalización', short:'Demarcación de zonas de riesgo',
+    body:'La señalización eléctrica incluye señales de alta tensión (rayo sobre fondo amarillo), demarcación de distancias de seguridad, etiquetas de voltaje en tableros, señales de EPP obligatorio y código de colores: ROJO = peligro/prohibición, AMARILLO = precaución, VERDE = seguridad/evacuación.',
+    tip:'<strong>NB ISO 3864:</strong> Las señales deben ser visibles desde al menos 10 metros en áreas industriales.'
+  },
+  {
+    icon:'🎓', title:'Capacitación', short:'Formación especializada INSEIN',
+    body:'La formación en seguridad eléctrica tiene tres niveles: Consciente (reconoce peligros), Trabajador Calificado (trabaja con supervisión) y Trabajador Eléctrico Certificado (trabajo autónomo en alta tensión). INSEIN ofrece programas teórico-prácticos con simulación de rescate y certificación según normativa boliviana.',
+    tip:'<strong>Certificaciones</strong> válidas ante el Ministerio de Trabajo y reconocidas por operaciones mineras en Bolivia.'
+  },
+  {
+    icon:'⚙️', title:'Instalaciones Seguras', short:'Diseño según NB/IEC 60364',
+    body:'Una instalación eléctrica segura requiere: selección correcta de conductores (sección por carga y temperatura ambiente), protecciones contra sobrecorriente coordinadas, puesta a tierra efectiva, separación de circuitos críticos, canalizaciones adecuadas y revisiones periódicas con termografía infrarroja.',
+    tip:'<strong>Mantenimiento predictivo:</strong> La termografía infrarroja detecta puntos calientes antes de que generen fallas o incendios.'
+  },
+];
+
+// ─── DOM REFS ─────────────────────────────────────────────────
+const canvas      = document.getElementById('canvas');
+const ctx         = canvas.getContext('2d');
+const cursorEl    = document.getElementById('cursor');
+const heroScreen  = document.getElementById('hero-screen');
+const learnScreen = document.getElementById('learn-screen');
+const learnBtn    = document.getElementById('learn-btn');
+const backBtn     = document.getElementById('back-btn');
+const cardsEl     = document.getElementById('cards-container');
+const modalOv     = document.getElementById('modal-overlay');
+const modalClose  = document.getElementById('modal-close');
+
+// ─── STATE ────────────────────────────────────────────────────
+let W, H;
+let mouse    = { x:-9999, y:-9999, down:false };
+let appState = 'hero';
+let particles    = [];
+let sparks       = [];
+let burstParts   = [];
+let floatCards   = [];
+let cardsRunning = false;
+let modalOpen    = false;
+
+// ─── CANVAS ───────────────────────────────────────────────────
+function resize() { W = canvas.width = window.innerWidth; H = canvas.height = window.innerHeight; }
+resize();
+window.addEventListener('resize', resize);
+
+// ─── MOUSE ────────────────────────────────────────────────────
+window.addEventListener('mousemove', e => {
+  mouse.x = e.clientX; mouse.y = e.clientY;
+  cursorEl.style.left = e.clientX + 'px';
+  cursorEl.style.top  = e.clientY + 'px';
+  if (appState === 'hero' && Math.random() < .18) spawnSparks(e.clientX, e.clientY, 2);
+});
+window.addEventListener('mousedown', () => { mouse.down = true;  cursorEl.classList.add('active'); });
+window.addEventListener('mouseup',   () => { mouse.down = false; cursorEl.classList.remove('active'); });
+window.addEventListener('click',     e  => { if (appState === 'hero') spawnSparks(e.clientX, e.clientY, 8); });
+document.addEventListener('keydown', e  => { if (e.key === 'Escape' && modalOpen) closeModal(); });
+
+// ─── PARTICLE ─────────────────────────────────────────────────
+class Particle {
+  constructor(init = false) {
+    this.reset(init);
+  }
+  reset(init = false) {
+    this.x  = Math.random() * W;
+    this.y  = init ? Math.random() * H : (Math.random() > .5 ? -4 : H + 4);
+    this.vx = (Math.random() - .5) * .55;
+    this.vy = (Math.random() - .5) * .55;
+    this.r  = Math.random() * 2.2 + .4;
+    this.life = 0;
+    this.maxLife = 520 + Math.random() * 380;
+    this.opacity = 0;
+    const t = Math.random();
+    if      (t < .55) { this.c = '#78be44'; this.g = 'rgba(120,190,68,'; }
+    else if (t < .82) { this.c = '#6b7c82'; this.g = 'rgba(107,124,130,'; }
+    else               { this.c = '#a8d870'; this.g = 'rgba(168,216,112,'; }
+  }
+  update() {
+    this.life++;
+    this.opacity = Math.min(this.life / 60, 1) * Math.min((this.maxLife - this.life) / 60, 1);
+
+    // Autonomous random drift — the main driver of free movement
+    this.vx += (Math.random() - .5) * .045;
+    this.vy += (Math.random() - .5) * .045;
+
+    // Cursor interaction (secondary)
+    const dx = mouse.x - this.x, dy = mouse.y - this.y;
+    const d  = Math.sqrt(dx * dx + dy * dy);
+    if (d < 90 && d > 0) {
+      const s = (90 - d) / 90;
+      const dir = mouse.down ? 1 : -1;
+      this.vx += (dx / d) * s * dir * .28;
+      this.vy += (dy / d) * s * dir * .28;
+    }
+
+    // Very light damping so they keep drifting freely
+    this.vx *= .992; this.vy *= .992;
+
+    // Speed clamp
+    const spd = Math.sqrt(this.vx * this.vx + this.vy * this.vy);
+    if (spd > 2.2) { this.vx = (this.vx / spd) * 2.2; this.vy = (this.vy / spd) * 2.2; }
+
+    this.x += this.vx; this.y += this.vy;
+
+    // Wall bounce instead of resetting — keeps particles on screen
+    if (this.x < 0)  { this.x = 0;  this.vx =  Math.abs(this.vx) * .7; }
+    if (this.x > W)  { this.x = W;  this.vx = -Math.abs(this.vx) * .7; }
+    if (this.y < 0)  { this.y = 0;  this.vy =  Math.abs(this.vy) * .7; }
+    if (this.y > H)  { this.y = H;  this.vy = -Math.abs(this.vy) * .7; }
+
+    if (this.life > this.maxLife) this.reset();
+  }
+  draw() {
+    ctx.save(); ctx.globalAlpha = this.opacity;
+    const grd = ctx.createRadialGradient(this.x, this.y, 0, this.x, this.y, this.r * 5);
+    grd.addColorStop(0, this.g + '.75)'); grd.addColorStop(1, this.g + '0)');
+    ctx.fillStyle = grd; ctx.beginPath(); ctx.arc(this.x, this.y, this.r * 5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = this.c; ctx.beginPath(); ctx.arc(this.x, this.y, this.r, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+}
+
+// ─── SPARK ────────────────────────────────────────────────────
+class Spark {
+  constructor(x, y) {
+    this.x = x; this.y = y;
+    this.vx = (Math.random() - .5) * 5.5;
+    this.vy = (Math.random() - .5) * 5.5;
+    this.life = 0; this.max = 16 + Math.random() * 16;
+  }
+  update() { this.life++; this.x += this.vx; this.y += this.vy; this.vx *= .88; this.vy *= .88; }
+  draw() {
+    ctx.save(); ctx.globalAlpha = (1 - this.life / this.max) * .75;
+    ctx.strokeStyle = Math.random() > .5 ? '#78be44' : '#a8d870';
+    ctx.lineWidth = .7; ctx.shadowColor = '#78be44'; ctx.shadowBlur = 5;
+    ctx.beginPath(); ctx.moveTo(this.x, this.y); ctx.lineTo(this.x - this.vx * 3, this.y - this.vy * 3); ctx.stroke();
+    ctx.restore();
+  }
+  dead() { return this.life >= this.max; }
+}
+function spawnSparks(x, y, n) { for (let i = 0; i < n; i++) sparks.push(new Spark(x, y)); }
+
+// ─── BURST PARTICLE ───────────────────────────────────────────
+class Burst {
+  constructor(x, y) {
+    this.x = x; this.y = y;
+    const a = Math.random() * Math.PI * 2;
+    const s = Math.random() * 10 + 1.5;
+    this.vx = Math.cos(a) * s; this.vy = Math.sin(a) * s;
+    this.r = Math.random() * 3.5 + .8;
+    this.life = 0; this.max = 45 + Math.random() * 45;
+    const t = Math.random();
+    this.c = t < .5 ? '#78be44' : t < .8 ? '#6b7c82' : '#a8d870';
+    this.g = t < .5 ? 'rgba(120,190,68,' : t < .8 ? 'rgba(107,124,130,' : 'rgba(168,216,112,';
+  }
+  update() { this.life++; this.x += this.vx; this.y += this.vy; this.vx *= .93; this.vy *= .93; }
+  draw() {
+    const a = (1 - this.life / this.max) * .9;
+    ctx.save(); ctx.globalAlpha = a;
+    const grd = ctx.createRadialGradient(this.x, this.y, 0, this.x, this.y, this.r * 4);
+    grd.addColorStop(0, this.g + '.85)'); grd.addColorStop(1, this.g + '0)');
+    ctx.fillStyle = grd; ctx.beginPath(); ctx.arc(this.x, this.y, this.r * 4, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = this.c; ctx.beginPath(); ctx.arc(this.x, this.y, this.r, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+  dead() { return this.life >= this.max; }
+}
+function spawnBurst(cx, cy, n) { for (let i = 0; i < n; i++) burstParts.push(new Burst(cx, cy)); }
+
+// ─── INIT PARTICLES ───────────────────────────────────────────
+for (let i = 0; i < 120; i++) particles.push(new Particle(true));
+
+// ─── DRAW HELPERS ─────────────────────────────────────────────
+function drawGrid() {
+  ctx.save(); ctx.globalAlpha = .028; ctx.strokeStyle = '#78be44'; ctx.lineWidth = .5;
+  for (let x = 0; x < W; x += 80) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+  for (let y = 0; y < H; y += 80) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+  ctx.restore();
+}
+
+function drawConns() {
+  const D = 95;
+  for (let i = 0; i < particles.length; i++) {
+    for (let j = i + 1; j < particles.length; j++) {
+      const dx = particles[i].x - particles[j].x, dy = particles[i].y - particles[j].y;
+      const d = Math.sqrt(dx * dx + dy * dy);
+      if (d < D) {
+        ctx.save(); ctx.globalAlpha = (1 - d / D) * .11 * Math.min(particles[i].opacity, particles[j].opacity);
+        ctx.strokeStyle = '#78be44'; ctx.lineWidth = .35;
+        ctx.beginPath(); ctx.moveTo(particles[i].x, particles[i].y); ctx.lineTo(particles[j].x, particles[j].y); ctx.stroke();
+        ctx.restore();
+      }
+    }
+  }
+}
+
+function drawMouseConns() {
+  particles.forEach(p => {
+    const dx = p.x - mouse.x, dy = p.y - mouse.y, d = Math.sqrt(dx * dx + dy * dy);
+    if (d < 105) {
+      ctx.save(); ctx.globalAlpha = (1 - d / 105) * .38 * p.opacity;
+      ctx.strokeStyle = mouse.down ? '#6b7c82' : '#78be44';
+      ctx.lineWidth = mouse.down ? 1 : .45; ctx.shadowColor = '#78be44'; ctx.shadowBlur = 3;
+      ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(mouse.x, mouse.y); ctx.stroke();
+      ctx.restore();
+    }
+  });
+}
+
+function drawCursorGlow() {
+  if (mouse.x < 0) return;
+  const grd = ctx.createRadialGradient(mouse.x, mouse.y, 0, mouse.x, mouse.y, 175);
+  grd.addColorStop(0, mouse.down ? 'rgba(107,124,130,.055)' : 'rgba(120,190,68,.045)');
+  grd.addColorStop(1, 'transparent');
+  ctx.fillStyle = grd; ctx.fillRect(0, 0, W, H);
+}
+
+// ─── MAIN DRAW LOOP ───────────────────────────────────────────
+function drawLoop() {
+  ctx.clearRect(0, 0, W, H);
+  drawGrid(); drawCursorGlow(); drawConns(); drawMouseConns();
+  particles.forEach(p => { p.update(); p.draw(); });
+  for (let i = sparks.length     - 1; i >= 0; i--) { sparks[i].update();     sparks[i].draw();     if (sparks[i].dead())     sparks.splice(i, 1); }
+  for (let i = burstParts.length - 1; i >= 0; i--) { burstParts[i].update(); burstParts[i].draw(); if (burstParts[i].dead()) burstParts.splice(i, 1); }
+  requestAnimationFrame(drawLoop);
+}
+requestAnimationFrame(drawLoop);
+
+// ═══════════════════════════════════════════════════════════════
+//  TRANSITION: HERO → LEARN
+// ═══════════════════════════════════════════════════════════════
+learnBtn.addEventListener('click', () => {
+  if (appState !== 'hero') return;
+  appState = 'transitioning';
+
+  // Big explosion from center
+  spawnBurst(W / 2, H / 2, 300);
+
+  // Hero fades + scales out
+  heroScreen.classList.add('out');
+
+  setTimeout(() => {
+    heroScreen.style.display = 'none';
+    showLearnScreen();
+  }, 620);
+});
+
+// ═══════════════════════════════════════════════════════════════
+//  FLOATING CARDS PHYSICS
+// ═══════════════════════════════════════════════════════════════
+class FloatingCard {
+  constructor(el) {
+    this.el  = el;
+    this.w   = 196;
+    this.h   = 110;
+    // Start scattered around screen
+    this.x   = Math.random() * (W - this.w - 20) + 10;
+    this.y   = Math.random() * (H - this.h - 60) + 55;
+    const spd = .5 + Math.random() * .9;
+    const ang = Math.random() * Math.PI * 2;
+    this.vx  = Math.cos(ang) * spd;
+    this.vy  = Math.sin(ang) * spd;
+    this.hov = false;
+    this.el.style.left = this.x + 'px';
+    this.el.style.top  = this.y + 'px';
+  }
+  update() {
+    if (modalOpen) return;
+
+    if (this.hov) {
+      this.vx *= .85; this.vy *= .85;
+    } else {
+      // Gentle random drift
+      this.vx += (Math.random() - .5) * .035;
+      this.vy += (Math.random() - .5) * .035;
+    }
+
+    // Speed clamp
+    const spd = Math.sqrt(this.vx * this.vx + this.vy * this.vy);
+    const max  = this.hov ? .15 : 1.6;
+    if (spd > max) { this.vx = (this.vx / spd) * max; this.vy = (this.vy / spd) * max; }
+    // Minimum drift when not hovered
+    if (spd < .08 && !this.hov) { this.vx += (Math.random() - .5) * .25; this.vy += (Math.random() - .5) * .25; }
+
+    this.x += this.vx; this.y += this.vy;
+
+    // Wall bounce
+    const cW = this.el.offsetWidth  || this.w;
+    const cH = this.el.offsetHeight || this.h;
+    if (this.x < 0)       { this.x = 0;       this.vx =  Math.abs(this.vx) * .75; }
+    if (this.x + cW > W)  { this.x = W - cW;  this.vx = -Math.abs(this.vx) * .75; }
+    if (this.y < 50)      { this.y = 50;      this.vy =  Math.abs(this.vy) * .75; }
+    if (this.y + cH > H - 8) { this.y = H - cH - 8; this.vy = -Math.abs(this.vy) * .75; }
+
+    this.el.style.left = Math.round(this.x) + 'px';
+    this.el.style.top  = Math.round(this.y) + 'px';
+  }
+}
+
+function buildCards() {
+  cardsEl.innerHTML = '';
+  floatCards = [];
+
+  TOPICS.forEach((topic, i) => {
+    const div = document.createElement('div');
+    div.className  = 'topic-card';
+    div.innerHTML  = `<div class="tc-icon">${topic.icon}</div><div class="tc-title">${topic.title}</div><div class="tc-sub">${topic.short}</div>`;
+    div.style.cssText += 'opacity:0;transform:scale(.4);';
+    cardsEl.appendChild(div);
+
+    const fc = new FloatingCard(div);
+    floatCards.push(fc);
+
+    div.addEventListener('mouseenter', () => fc.hov = true);
+    div.addEventListener('mouseleave', () => fc.hov = false);
+    div.addEventListener('click', () => openModal(topic));
+
+    // Staggered fly-in
+    setTimeout(() => {
+      div.style.transition = 'opacity .45s ease, transform .45s cubic-bezier(.16,1,.3,1), border-color .3s, box-shadow .3s, background .3s';
+      div.style.opacity    = '1';
+      div.style.transform  = 'scale(1)';
+    }, i * 55 + 80);
+  });
+}
+
+function cardLoop() {
+  if (!cardsRunning) return;
+  floatCards.forEach(fc => fc.update());
+  requestAnimationFrame(cardLoop);
+}
+
+function showLearnScreen() {
+  appState = 'learn';
+  learnScreen.style.display = 'block';
+  buildCards();
+  requestAnimationFrame(() => {
+    learnScreen.classList.add('visible');
+    cardsRunning = true;
+    cardLoop();
+  });
+}
+
+// ─── BACK BUTTON ──────────────────────────────────────────────
+backBtn.addEventListener('click', () => {
+  if (modalOpen) return;
+  learnScreen.classList.remove('visible');
+  cardsRunning = false;
+
+  setTimeout(() => {
+    learnScreen.style.display = 'none';
+    heroScreen.style.display  = 'flex';
+    requestAnimationFrame(() => {
+      heroScreen.classList.remove('out');
+      spawnBurst(W / 2, H / 2, 100);
+    });
+    appState = 'hero';
+  }, 500);
+});
+
+// ═══════════════════════════════════════════════════════════════
+//  MODAL
+// ═══════════════════════════════════════════════════════════════
+function openModal(topic) {
+  document.getElementById('m-icon').textContent  = topic.icon;
+  document.getElementById('m-title').textContent = topic.title;
+  document.getElementById('m-body').textContent  = topic.body;
+  document.getElementById('m-tip').innerHTML     = topic.tip;
+  modalOv.classList.add('open');
+  modalOpen = true;
+}
+function closeModal() {
+  modalOv.classList.remove('open');
+  modalOpen = false;
+}
+modalClose.addEventListener('click', closeModal);
+modalOv.addEventListener('click', e => { if (e.target === modalOv) closeModal(); });
+</script>
+</body>
+</html>
